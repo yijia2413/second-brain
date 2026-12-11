@@ -6,6 +6,13 @@
 
 Now with **Team Edition** — private personal layers plus a shared team layer, in one Worker.
 
+> [!IMPORTANT]
+> **Update to 4.0.4 before December 5, 2026.** On older versions, AI tool connections stop working 90 days after you set them up. Updating keeps the connections you already have.
+>
+> - **Desktop app:** update the app, then accept its offer to update your Second Brain.
+> - **Command line:** `git pull && npm run deploy`
+> - **Deploy to Cloudflare:** pull the latest changes into the GitHub repo Cloudflare made for you. Cloudflare redeploys it.
+
 [![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](LICENSE)
 [![Built with Cloudflare Workers](https://img.shields.io/badge/Built%20with-Cloudflare%20Workers-F38020?logo=cloudflare&logoColor=white)](https://workers.cloudflare.com/)
 [![MCP Compatible](https://img.shields.io/badge/MCP-Compatible-8B5CF6)](https://modelcontextprotocol.io/)
@@ -305,11 +312,12 @@ A successful response looks like `{"ok":true,"id":"..."}`.
 - **Claude Code:** session hooks that recall project context on start and save the conversation on exit — [`integrations/claude-code-hooks/`](integrations/claude-code-hooks/)
 - **Codex CLI:** session-start recall plus session-end capture ([`integrations/codex-cli-hooks/`](integrations/codex-cli-hooks/))
 - **Cursor:** session-start recall plus session-end capture; pair it with the MCP `recall` tool for reliable recall ([`integrations/cursor-hooks/`](integrations/cursor-hooks/))
+- **OpenCode:** a native V2 plugin that recalls project context before the first model call and saves the conversation when a session goes quiet or ends ([`integrations/opencode-plugin/`](integrations/opencode-plugin/))
 - **VS Code Copilot (Local harness):** session-start recall ([`integrations/vscode-copilot-hooks/`](integrations/vscode-copilot-hooks/))
 - **Gemini CLI:** session-start recall ([`integrations/gemini-cli-hooks/`](integrations/gemini-cli-hooks/))
 - **Dashboard:** Capture, recall, browse, graph, share, back up, and restore from the built-in web interface
 
-Not yet supported, revisit later: **Windsurf** (no documented session-start context injection event, only a post-response hook); **OpenCode** and **Oh My Pi** (plugin/event-callback APIs, not stdin/stdout scripts, so they need their own integration model rather than an adapter like the ones above).
+Not yet supported, revisit later: **Windsurf** (no documented session-start context injection event, only a post-response hook); **Oh My Pi** (a plugin/event-callback API, not stdin/stdout scripts, so it needs its own integration model rather than an adapter like the ones above).
 
 See [Capture from Anywhere](https://github.com/rahilp/second-brain-cloudflare/wiki/Capture-from-Anywhere) for setup and usage instructions.
 
@@ -386,7 +394,7 @@ Free code signing is provided by [SignPath.io](https://signpath.io), with a cert
 
 Release binaries are built from this repository by [GitHub Actions](.github/workflows/installer-release.yml). Every signing request is reviewed and manually approved before a signed release is published.
 
-**Privacy statement:** This program will not transfer information to other networked systems unless the user or the person installing or operating it specifically requests that action. During setup, the desktop app communicates with Cloudflare to create resources in the user's account. Afterwards, it communicates with that deployment and with integrations the user explicitly connects. Memories and credentials are never sent to the project maintainers.
+**Privacy statement:** This program will not transfer information to other networked systems unless the user or the person installing or operating it specifically requests that action. During setup, the desktop app communicates with Cloudflare to create resources in the user's account. Afterwards, it communicates with that deployment and with integrations the user explicitly connects. The app also checks this repository's GitHub Releases for updates; no personal data is sent with that request. Memories and credentials are never sent to the project maintainers.
 
 ## Star History
 
