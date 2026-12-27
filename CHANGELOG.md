@@ -2,6 +2,125 @@
 
 All notable changes to Second Brain are documented here. Version numbers match `SB_VERSION` in `src/env.ts` and the desktop app release.
 
+## [Unreleased]
+
+## [4.2.7] - 2026-12-27
+
+**New**
+
+- The dashboard is available in Spanish. It is picked automatically when the browser is in Spanish, and Settings has it next to English and Italian. The desktop app itself is still in English and Italian. Thanks to @robertovg (#486).
+
+**Fixes**
+
+- A reminder set for a date or time that doesn't exist, such as `2026-02-30` or `25:00`, is now refused with an error. Before, it moved to a later day without telling you. A date that includes its own time zone is not checked this way yet. Thanks to @luxiaoyu070 (#483).
+- Some long memories no longer get an extra search entry that only repeats the end of the previous one. It used an additional embedding each time and could show up in recall by itself. Memories already saved keep theirs until they are next edited. Thanks to @wtfashwin (#487).
+- Rolling memories up into a digest reads far fewer database rows. It used to check every memory in the workspace, so on a brain with a few thousand memories a day of rollups could use up the daily row reads on Cloudflare's free plan. Thanks to @Nightwing-Rb for the report (#484).
+
+## [4.2.6] - 2026-12-25
+
+**Security**
+
+- A brain no longer opens with the example password published in this repository. Cloudflare's Deploy button could fill it in, so a brain set up that way may have been open to anyone. If yours is affected, signing in now tells you to set your own `AUTH_TOKEN` in the Cloudflare dashboard. Your memories are kept. Then disconnect every AI tool with `POST /oauth/revoke-all`, because anyone who signed one in with the example password would still be connected.
+- Changing your password now turns the old one off. Before, the dashboard and API kept accepting the old password and refused the new one, and the old one could still sign in new AI tools. AI tools that are already signed in stay connected, as before; to disconnect them, use `POST /oauth/revoke-all`.
+
+**New**
+
+- The dashboard has a Kanban tab for `#task` memories. Columns follow To Do, In Progress, In Review, Blocked, and Done. Cards can be dragged on a desktop or moved with the control on each card on a phone. Project, tag, and text filters sit above the board. Moving a card changes only its workflow tag, so it cannot overwrite text or tags edited elsewhere since the board loaded. Cards show when a task is held out of search or shared with the team. As in the open loops queue, tasks tagged as agent logs (`claude-response`, `codex-response`, `devin-response`, `build-log`, or `resume-playbook`) are left off the board.
+- Memories has a Task visibility control. It includes all tasks by default, so the current view does not change. It can also exclude done tasks or exclude every task, and the same choice applies to both the list and the graph. Choosing `task:done` or `task` in the tag filter switches the control so those rows still appear.
+- Settings has a Kanban board switch, on by default. Turning it off hides the Kanban tab, skips Kanban fetches, and returns Memories to the unfiltered list and graph.
+
+**Other**
+
+- The Team page no longer issues a token for the brain's owner, who signs in with the brain's password. If you replaced the owner's token there before, sign in with the password instead.
+
+## [4.2.5] - 2026-12-24
+
+**Security**
+
+- Text in a memory or tag can no longer run as script when you click a button on it in the dashboard.
+- Resetting a team member's token now also disconnects the AI tools they connected by signing in. Before, those stayed connected until every connection on the brain was revoked.
+- Repeated failed sign-ins from one address are paused for a minute, and a brain accepts at most 100 new AI tool registrations a day. Before, anyone could use up a free plan's daily storage writes by registering tools, which stopped connected tools from refreshing their sign-in. Tools already connected are not affected by either limit.
+
+**New**
+
+- Settings has a Clickable links switch, off by default. Turning it on makes `http` and `https` addresses in memory cards and the detail sheet open in a new tab. Other schemes stay plain text.
+
+## [4.2.4] - 2026-12-22
+
+**Fixes**
+
+- Undo after saving from the dashboard's Home no longer trashes an existing memory. When the new note had been merged into a memory or had replaced one, Undo sent that memory to the trash. It now restores the earlier version. Undo on a brand-new note also reports what actually happened: moved to the trash, deleted for good because it was too large, or refused. Thanks to @retinapeg (#461).
+- Home keeps what you typed when a save fails, for example at the daily limit or on a server error. Before, only a lost connection or an oversized note kept the text. Thanks to @retinapeg (#460).
+- Saving from Home no longer cuts `#setup` out of a link such as `guide#setup`, or part of a word such as `#café`. Home now sends the text as typed and the Worker finds the hashtags, by the same rules as `remember`. Thanks to @retinapeg (#462).
+- A long session capture from the Codex CLI, Cursor, Devin or OpenCode integration keeps your latest messages. Before, one long earlier message could use up the 2,000 characters and push out the final decision. Thanks to @retinapeg (#463).
+
+**Other**
+
+- An `installer-vX.Y.Z` release also publishes that version to the MCP Registry (`io.github.rahilp/second-brain`). The registry publish does not block the desktop installer.
+
+## [4.2.3] - 2026-12-14
+
+**Security**
+
+- A session capture that failed to upload and was kept on the computer to retry is now sent only to the brain it was meant for. Before, it went to whichever brain was set up when the retry ran, so after switching brains it could land in the new one. Each kept capture now records its brain's address, and a retry skips any capture kept for a different brain. A capture kept by an earlier release has no recorded address, so it stays on the computer, unsent, until the 20-capture or 5 MB limit removes it.
+
+## [4.2.2] - 2026-12-14
+
+**New**
+
+- A "Star on GitHub" link on the desktop app's ready screen and in the memory dashboard's sidebar, for people who want to support the project.
+
+## [4.2.1] - 2026-12-13
+
+**Fixes**
+
+- An AI client that opens the MCP connection's live event stream (`GET /mcp`) no longer hangs. The Worker read every response to completion before passing it on, and that stream stays open, so the request never returned. Only `POST` responses are read now. Thanks to @nerimoe.
+- Replacing a memory with `update` keeps its line breaks, the indentation of lines after the first, and Markdown hard breaks, where it used to flatten lists, paragraphs and code blocks onto one line. Runs of blank lines are reduced to one. `remember` still joins text onto one line. Thanks to @gonghailink.
+- Hashtags follow clearer rules in both `remember` and `update`. Thanks to @lethaldosestudios.
+  - A hyphenated hashtag is one tag: `#motion-idea` is tagged `motion-idea`, not `motion` with `-idea` left in the text. Recall still gives memories tagged `motion` before this release the same boost for a `#motion-idea` query.
+  - A `#` glued to a word or inside a link or URL (`foo#bar`, `guide#getting-started`, `[intro](#setup)`, `a;#b`) is left in the text, and so is a hashtag that runs straight into other letters (`#café`, `#status:canonical`).
+  - In `update`, nothing inside a fenced code block becomes a tag, including fences inside lists and quotes, so `#include` or a CSS `#main-nav` stay in the code. `remember` skips fenced code too, but still joins it onto one line.
+  - A hashtag that names one of Second Brain's own markers (such as `#owed-to-me` or `#conflict-held`) stays in the text instead of becoming a tag.
+  - Hashtags beyond the 64-tag or 128-character limits stay in the text instead of becoming tags, including when another edit adds tags at the same moment.
+  - This release does not re-tag existing memories.
+- Every tool has a Title Case display name ("List Recent", "Set Status", …) for apps that show one, such as ChatGPT. Tool names and behaviour are unchanged. Thanks to @yusoofsh.
+
+**Other**
+
+- The desktop app moves to current versions of its random-number, hashing and folder-lookup libraries (`rand` 0.10, `sha1`/`sha2` 0.11, `base64` 0.23, `dirs` 7). The password breach check, the Cloudflare sign-in challenge and Worker upload hashes produce the same values as before (tests pin each against known vectors), and generated passwords keep their format, now drawn with exactly uniform sampling. Building the app from source now needs Rust 1.94 or newer.
+- The macOS `.dmg` on the release page is now the notarized copy with its ticket stapled, so it opens cleanly even offline. Earlier releases uploaded it before stapling.
+
+## [4.2.0] - 2026-12-13
+
+**New**
+
+- Devin CLI and Devin Desktop support: session hooks recall project context when a local session starts and save the conversation when it ends, installed with a non-destructive merge into Devin's user config that preserves existing hooks. The desktop app can also connect Devin's MCP configuration alongside Claude Code and Cursor. Cloud sessions are not captured (Devin does not fire `SessionEnd` there); they can still use the MCP `recall` tool. See [`integrations/devin-hooks/`](integrations/devin-hooks/). Thanks to @FaberVi (#439).
+- The desktop app sets up automatic session saving on a computer without Node.js. The first Connect with "Save my sessions automatically" on downloads the official Node.js 26.13.1 (LTS) build into the app's own folder, checks it against a SHA-256 built into the app, and points the hooks at it. No admin rights or system changes, and a Node.js 18 or newer already on the computer is used instead. The hook installers accept `SECOND_BRAIN_NODE=/absolute/path/to/node` to do the same by hand.
+- The desktop app's "Set up CLI" row installs the `brain` command itself and no longer tells anyone to install Node.js or type a command. It uses the Node.js already on the computer when there is one, and otherwise the same app-owned copy automatic session saving uses (checked against its SHA-256, refused up front where it cannot run). The command goes into the app's own folder with no admin rights, install scripts off, and its own npm settings and cache, so nothing of the person's is read or changed. It also gets a `brain` launcher in `~/.local/bin` (or `~/bin`) when that folder already exists and is already on the shell's PATH, and no shell file is edited. Each outcome has its own plain-language message in English and Italian: installed, offline (try again), needs a newer macOS or Linux, can't run here, and failed (try again). The auth token is never passed to the installer.
+- Memory Explorer: a read-only panel for browsing and searching your memories inside the chat, in apps that support MCP Apps (Claude on the web and desktop, ChatGPT). It opens through a new tool, Explore Memory (`explore_memory`), which the AI calls only when you ask to see, browse or explore your memories ("show me my memories", "open my second brain"), never on its own to look something up, so the panel doesn't pop up mid-conversation. `list_recent` stays plain text, and apps without MCP Apps get your recent memories as text from Explore Memory.
+- The panel is a compact list: search, an All / Mine / Team switch, a project filter, and Recent / Projects views. Each memory is two lines (its text, then the date, the app that saved it, the author when shared, the project and up to three tags). Choosing one opens it in place, where "Ask about this" posts it to the chat as your message and "Add to my next message" attaches it quietly; each button appears only when the app supports it. The panel sizes its frame to its content, offers Expand where the app has a full-screen view, works on phones and with screen readers, and is checked for contrast in light and dark.
+- The panel changes nothing and can call only `list_recent`, `recall`, `get` and `list_projects`. A memory held out of recall shows only a one-line notice, never its text, and can't be opened, asked about or added to the chat.
+- Ported from the Memory Explorer in [yusoofsh/secbrain](https://github.com/yusoofsh/secbrain) by @yusoofsh. Thank you. Both projects are MIT licensed.
+
+**Fixes**
+
+- Windows: the OpenCode installer (`install.ps1`) no longer fails to load in PowerShell, and the hook installers, including Devin's, accept a config file saved with a byte-order mark (Notepad and PowerShell 5.1 write one).
+- Windows: session hooks that use the desktop app's own Node.js run in every shell an AI tool may start them in (Git Bash, `cmd`, Windows PowerShell and PowerShell 7). The app keeps `sb-node.exe`, a hard link to its Node.js, in `%LOCALAPPDATA%\SecondBrain\bin`, and the Claude Code, Cursor, Codex CLI and Devin installers register it without quotes, which PowerShell would otherwise reject. Hook input and exit codes pass through unchanged. A Node.js you installed yourself under `C:\Program Files` is registered as plain `node`, and re-running Connect replaces older hook entries.
+
+## [4.1.1] - 2026-12-12
+
+**Security**
+
+- Dependency updates clear every advisory `npm audit` reports, from 23 findings to 0, including a critical one in `cross-spawn` and high-severity ones in `undici`, `ws`, `sharp` and `zod`. The zod advisory let oversized input exhaust the Worker's memory. The Worker's AI tool connection libraries move to `agents` 0.36 and MCP SDK 2.4.
+
+**Fixes**
+
+- The tool list AI clients read is unchanged by the zod update. The new zod writes the `update` tool's `valid_from` and `valid_until` fields in a form some strict clients reject, and a client that rejects one tool can drop the whole list. The Worker now writes them in the form clients already accept.
+
+**Other**
+
+- Every pull request now runs the real Worker bundle in Cloudflare's runtime and uses it like an AI client: the tool list, a full session of tool calls, OAuth sign-in, the REST endpoints and every cron. It needs no Cloudflare account. Run it locally with `npm run smoke`.
+
 ## [4.1.0] - 2026-12-11
 
 **New**

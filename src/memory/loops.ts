@@ -4,7 +4,7 @@
  * Live counts against prod D1 (2026-09-21): 523 entries carry "task" without
  * "status:deprecated" — deprecation is not a completion signal, only 13 rows
  * were ever deprecated. Excluding agent-log tags (claude-response,
- * codex-response, build-log, resume-playbook) leaves 192 real candidates, a
+ * codex-response, devin-response, build-log, resume-playbook) leaves 192 real candidates, a
  * mix of user commitments and agent build notes without a done signal.
  *
  * One definition, shared by GET /loops's queue, its count, and the count
@@ -24,6 +24,7 @@ export const openLoopSql = (now: number) => `tags LIKE '%"task"%'
          AND tags NOT LIKE '%"task:done"%'
          AND tags NOT LIKE '%"claude-response"%'
          AND tags NOT LIKE '%"codex-response"%'
+         AND tags NOT LIKE '%"devin-response"%'
          AND tags NOT LIKE '%"build-log"%'
          AND tags NOT LIKE '%"resume-playbook"%'
          AND (valid_until IS NULL OR valid_until > ${now})`;
@@ -39,4 +40,22 @@ export function withTaskDone(tags: string[]): string[] {
 /** "not-task" resolution: this was never a commitment, drop the tag outright. */
 export function withoutTask(tags: string[]): string[] {
   return tags.filter(t => t !== "task");
+}
+
+/** The Kanban board's columns (public/js/kanban.js), stored as one `task:<stage>` tag. */
+export const TASK_STAGES = ["open", "in-progress", "in-review", "blocked", "done"] as const;
+export type TaskStage = (typeof TASK_STAGES)[number];
+
+const normalizeTag = (tag: string) => tag.trim().toLowerCase();
+const STAGE_TAGS = new Set<string>(TASK_STAGES.map(stage => `task:${stage}`));
+
+export const isTask = (tags: string[]): boolean => tags.some(t => normalizeTag(t) === "task");
+
+/**
+ * Swap the workflow tag and leave every other tag exactly as stored. "open" is written out
+ * rather than implied: a row may also carry a `status:in-progress` the board reads as a
+ * fallback, and only an explicit `task:` tag outranks it.
+ */
+export function withTaskStage(tags: string[], stage: TaskStage): string[] {
+  return [...tags.filter(t => !STAGE_TAGS.has(normalizeTag(t))), `task:${stage}`];
 }

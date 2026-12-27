@@ -520,11 +520,12 @@ function renderViewMeta(entry) {
   el.innerHTML = parts.join('')
 }
 
-/** claude-code, codex-session, cursor-session: an AI coding session's own capture, not the user typing. */
+/** claude-code, codex-session, cursor-session, devin-session: an AI coding session's own capture, not the user typing. */
 const AUTO_SAVE_SESSION_SOURCES = {
   'claude-code': 'Claude Code',
   'codex-session': 'Codex',
   'cursor-session': 'Cursor',
+  'devin-session': 'Devin',
 }
 
 /**
@@ -1073,7 +1074,9 @@ function openView(entry, cardElement) {
   // acknowledgment belongs to the session that clicked Stop, not to every
   // later visit.
   justStoppedStandingId = null
-  document.getElementById('view-content-text').textContent = normalizeForDisplay(entry.content)
+  const viewText = normalizeForDisplay(entry.content)
+  if (typeof fillMemoryViewContent === 'function') fillMemoryViewContent(viewText)
+  else document.getElementById('view-content-text').textContent = viewText
   renderViewMeta(entry)
   renderViewAutoSaveNote(entry)
   renderViewBrain(entry)

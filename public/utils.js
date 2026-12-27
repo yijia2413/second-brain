@@ -15,9 +15,13 @@ function escHtml(s) {
     .replace(/'/g, '&#39;');
 }
 
-/* Escape text for safe insertion into a single-quoted HTML attribute / inline JS string. */
+/* Escape text for safe insertion into a double-quoted HTML attribute, including a
+ * single-quoted JS string inside an inline handler. `&` must be escaped: the browser
+ * decodes character references before it compiles the handler, so a literal `&#39;`
+ * in the text would otherwise become a quote and end the string. */
 function escAttr(s) {
   return String(s == null ? '' : s)
+    .replace(/&/g, '&amp;')
     .replace(/\\/g, '\\\\')
     .replace(/'/g, "\\'")
     .replace(/"/g, '&quot;')
@@ -182,6 +186,7 @@ const SOURCE_BADGE_I18N = {
   'claude code': 'common.sourceClaudeCode',
   'codex session': 'common.sourceCodexSession',
   'cursor session': 'common.sourceCursorSession',
+  'devin session': 'common.sourceDevinSession',
   'opencode session': 'common.sourceOpenCodeSession',
   cli: 'common.sourceCli',
   email: 'common.sourceEmail',
@@ -201,7 +206,7 @@ const SOURCE_BADGES = [
   [/^cli$|command-line|terminal/, 'ti-terminal-2', 'cli'],
   [/git-hook|github|^git$/, 'ti-brand-github', 'github'],
   // Every automatic session-end capture hook (Claude Code, Codex CLI, Cursor,
-  // OpenCode) shares one icon so "this was captured for you, not written by
+  // Devin, OpenCode) shares one icon so "this was captured for you, not written by
   // hand" reads at a glance, regardless of which client did it. A deliberate
   // MCP write from the same client (plain "codex" / "cursor") is a different
   // source on purpose (see TRANSCRIPT_SOURCES in src/constants.ts) and keeps
@@ -213,6 +218,7 @@ const SOURCE_BADGES = [
   [/claude-code/, 'ti-history', 'claude code session'],
   [/codex-session/, 'ti-history', 'codex session'],
   [/cursor-session/, 'ti-history', 'cursor session'],
+  [/devin-session/, 'ti-history', 'devin session'],
   [/opencode-session/, 'ti-history', 'opencode session'],
   [/^codex$|codex-cli/, 'ti-brand-openai', 'codex'],
   [/^cursor$/, 'ti-code', 'cursor'],
@@ -692,6 +698,7 @@ const GRAPH_AXIS_TAGS = new Set([
   'claude-response',
   'codex-response',
   'cursor-response',
+  'devin-response',
 ])
 
 /* Group graph nodes into topic clusters. Mutates each node, setting:
@@ -911,6 +918,62 @@ function filterGraphByActor(nodes, edges, name) {
     nodes: (nodes || []).filter((n) => kept.has(n.id)),
     edges: (edges || []).filter((e) => kept.has(e.source) && kept.has(e.target)),
   };
+}
+
+/** Tags on a list row (JSON string) or a graph node (array). */
+function memoryTagsOf(entry) {
+  if (!entry) return []
+  if (Array.isArray(entry.tags)) return entry.tags.map((t) => String(t))
+  if (typeof entry.tags !== 'string' || !entry.tags) return []
+  try {
+    const parsed = JSON.parse(entry.tags)
+    return Array.isArray(parsed) ? parsed.map((t) => String(t)) : []
+  } catch {
+    return []
+  }
+}
+
+function memoryHasTag(entry, tag) {
+  const want = String(tag || '')
+    .replace(/^#/, '')
+    .trim()
+    .toLowerCase()
+  if (!want) return false
+  return memoryTagsOf(entry).some((t) => t.trim().toLowerCase() === want)
+}
+
+/**
+ * Memories task visibility. Default is all, so nothing is hidden until asked.
+ *   all           show every memory
+ *   exclude-done  hide memories tagged both task and task:done
+ *   exclude-tasks hide every memory tagged task
+ */
+function memoryPassesTaskVisibility(entry, mode) {
+  const tags = memoryTagsOf(entry).map((t) => t.trim().toLowerCase())
+  const isTask = tags.includes('task')
+  if (mode === 'exclude-tasks') return !isTask
+  if (mode === 'exclude-done') return !(isTask && tags.includes('task:done'))
+  return true
+}
+
+/** If an explicit tag pick would be hidden by the current mode, show all tasks. */
+function taskVisibilityForTag(mode, tag) {
+  const want = String(tag || '')
+    .replace(/^#/, '')
+    .trim()
+    .toLowerCase()
+  if (want === 'task:done' && mode !== 'all') return 'all'
+  if (want === 'task' && mode === 'exclude-tasks') return 'all'
+  return mode || 'all'
+}
+
+function filterGraphByTaskVisibility(nodes, edges, mode) {
+  const keptNodes = (nodes || []).filter((n) => memoryPassesTaskVisibility(n, mode))
+  const kept = new Set(keptNodes.map((n) => n.id))
+  return {
+    nodes: keptNodes,
+    edges: (edges || []).filter((e) => kept.has(e.source) && kept.has(e.target)),
+  }
 }
 
 /* Phyllotaxis (sunflower) offsets for k node centers inside a disc of radius R.
@@ -1173,5 +1236,5 @@ if (typeof module !== 'undefined' && module.exports) {
   // downloadTextFile is deliberately absent: it needs a live URL and Blob, and
   // it is exercised through its two callers (exportMemories in js/settings.js
   // and exportActivityCsv in js/activity.js) rather than in isolation.
-  module.exports = { escHtml, escAttr, toDateStr, parseRecallResult, normalizeEntry, vectorizeHealthBanner, vectorizeBannerHtml, syncVectorizeBanner, workspaceFilterChip, syncWorkspaceFilterChip, isSystemTag, humanTags, projectTagsOf, projectChipsHtml, assignGraphClusters, packGraphNodes, packGraphCircles, filterGraphByActor, captureDefaultKey, csvCell, csvDocument, layerChipHtml, standingBadgeHtml, heldReason, heldChipHtml, editedCanonicalAt, providerName };
+  module.exports = { escHtml, escAttr, toDateStr, parseRecallResult, normalizeEntry, vectorizeHealthBanner, vectorizeBannerHtml, syncVectorizeBanner, workspaceFilterChip, syncWorkspaceFilterChip, isSystemTag, humanTags, projectTagsOf, projectChipsHtml, assignGraphClusters, packGraphNodes, packGraphCircles, filterGraphByActor, memoryTagsOf, memoryHasTag, memoryPassesTaskVisibility, taskVisibilityForTag, filterGraphByTaskVisibility, captureDefaultKey, csvCell, csvDocument, layerChipHtml, standingBadgeHtml, heldReason, heldChipHtml, editedCanonicalAt, providerName };
 }
